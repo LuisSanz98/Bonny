@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bonny</title>
 <meta name="theme-color" content="#1b6d6d">
-<meta name="app-version" content="2026-10-19-3">
+<meta name="app-version" content="2026-11-22-1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonny">
@@ -704,6 +704,31 @@ function updateGlucosePlanPreview(){
   document.getElementById(id).addEventListener('change', updateGlucosePlanPreview);
 });
 
+// Guarda una fila sin quedarse colgado: tras volver de segundo plano iOS a veces deja la petición
+// sin respuesta. Corta a los 8 s y reintenta con el mismo id (si la primera llegó, no se duplica).
+async function saveRow(table, row, form){
+  const btn = form && form.querySelector('button[type="submit"]');
+  const label = btn && btn.textContent;
+  if(btn){ btn.disabled = true; btn.textContent = 'Guardando…'; }
+  row = { id: crypto.randomUUID(), ...row };
+  let error = null;
+  try{
+    for(let intento = 0; intento < 3; intento++){
+      const ctrl = new AbortController();
+      const timer = setTimeout(()=>ctrl.abort(), 8000);
+      try{
+        ({error} = await sb.from(table).insert(row).abortSignal(ctrl.signal));
+      }catch(e){ error = {message: e.message || 'sin conexión'}; }
+      clearTimeout(timer);
+      if(!error || error.code === '23505') return null; // 23505: ya estaba guardada
+      if(error.code) return error; // error real de la base de datos: no reintentar
+    }
+    return {message: 'no se ha podido guardar (sin conexión). Vuelve a pulsar Guardar.'};
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = label; }
+  }
+}
+
 // ---------- Glucemia ----------
 document.getElementById('glucoseTime').value = nowLocalInputValue();
 document.getElementById('glucoseForm').addEventListener('submit', async e=>{
@@ -713,13 +738,13 @@ document.getElementById('glucoseForm').addEventListener('submit', async e=>{
   const notes = document.getElementById('glucoseNotes').value.trim();
   const isMeal = document.getElementById('glucoseIsMeal').checked;
   if(!currentCaregiver()){ showToast('Elige quién eres arriba'); return; }
-  const {error} = await sb.from('glucose_readings').insert({
+  const error = await saveRow('glucose_readings', {
     value_mgdl: value,
     measured_at: new Date(time).toISOString(),
     caregiver_name: currentCaregiver(),
     notes: notes || null,
     is_meal: isMeal
-  });
+  }, e.target);
   if(error){ showToast('Error: ' + error.message); return; }
   e.target.reset();
   document.getElementById('glucoseIsMeal').checked = true;
@@ -897,14 +922,14 @@ document.getElementById('feedingForm').addEventListener('submit', async e=>{
   const description = document.getElementById('feedingDescription').value.trim();
   const time = document.getElementById('feedingTime').value;
   const units = document.getElementById('insulinUnits').value;
-  const {error} = await sb.from('feedings').insert({
+  const error = await saveRow('feedings', {
     kind: feedingKind,
     description: description || null,
     insulin_units: feedingKind==='insulina' && units ? parseFloat(units) : null,
     insulin_type: feedingKind==='insulina' ? insulinType : null,
     given_at: new Date(time).toISOString(),
     caregiver_name: currentCaregiver()
-  });
+  }, e.target);
   if(error){ showToast('Error: ' + error.message); return; }
   e.target.reset();
   resetTimeField('feedingTime');
