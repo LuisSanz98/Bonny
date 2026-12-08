@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bonny</title>
 <meta name="theme-color" content="#1b6d6d">
-<meta name="app-version" content="2026-11-22-1">
+<meta name="app-version" content="2026-12-08-1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonny">
@@ -1192,6 +1192,7 @@ function escapeHtml(str){
 // ---------- Actualización automática ----------
 // GitHub Pages deja que el móvil guarde la página 10 min; al abrir la app se comprueba
 // si hay una versión publicada más nueva y, si la hay, se recarga saltándose la caché.
+if('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(()=>{});
 const APP_VERSION = document.querySelector('meta[name="app-version"]').content;
 document.getElementById('appVersionLabel').textContent = 'Versión ' + APP_VERSION;
 
