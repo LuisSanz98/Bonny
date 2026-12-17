@@ -1205,7 +1205,7 @@ async function checkForUpdate(){
   try{
     const res = await fetch('index.html?check=' + Date.now(), {cache: 'no-store'});
     if(!res.ok) return;
-    const m = (await res.text()).match(/<meta name="app-version" content="2026-12-17-1"]+)"/);
+    const m = (await res.text()).match(/<meta name="app-version" content="([^"]+)"/);
     if(!m || m[1] === APP_VERSION || userIsTyping()) return;
     // Evita bucles si el servidor aún sirve la versión vieja tras recargar
     let tried = null;
