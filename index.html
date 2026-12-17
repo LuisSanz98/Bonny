@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bonny</title>
 <meta name="theme-color" content="#1b6d6d">
-<meta name="app-version" content="2026-12-11-1">
+<meta name="app-version" content="2026-12-17-1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonny">
@@ -625,7 +625,7 @@ const PAUTA = {
   bolo2TrasBolo1: 120,    // minutos
   bolo2Comida: 7,
   bolo2Cena: 3,
-  lenta: 13
+  lenta: 14
 };
 
 function bolo1Dose(g){
@@ -1205,7 +1205,7 @@ async function checkForUpdate(){
   try{
     const res = await fetch('index.html?check=' + Date.now(), {cache: 'no-store'});
     if(!res.ok) return;
-    const m = (await res.text()).match(/<meta name="app-version" content="([^"]+)"/);
+    const m = (await res.text()).match(/<meta name="app-version" content="2026-12-17-1"]+)"/);
     if(!m || m[1] === APP_VERSION || userIsTyping()) return;
     // Evita bucles si el servidor aún sirve la versión vieja tras recargar
     let tried = null;
