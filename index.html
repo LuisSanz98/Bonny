@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bonny</title>
 <meta name="theme-color" content="#1b6d6d">
-<meta name="app-version" content="2026-12-26-1">
+<meta name="app-version" content="2026-12-26-2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonny">
@@ -612,7 +612,7 @@ async function deleteCaregiver(id){
 // Debe coincidir con supabase/functions/send-reminders/index.ts
 const PAUTA = {
   // 1er bolo por tramos: [glucemia máxima del tramo (incluida), UI]
-  tramosBolo1: [[40, 3], [54, 4], [69, 5], [84, 5.5], [249, 6], [275, 6.5], [300, 7], [350, 7.5], [400, 8], [450, 8.5]],
+  tramosBolo1: [[40, 2], [54, 3], [69, 4], [84, 5.5], [249, 6], [275, 6.5], [300, 7], [350, 7.5], [400, 8], [450, 8.5]],
   porEncimaDeTabla: [50, 0.5], // más de 450: +0,5 UI por cada 50 (o fracción)
   noPincharBajoDe: 25,
   comidaTrasGlucemia: 15, // minutos
