@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bonny</title>
 <meta name="theme-color" content="#1b6d6d">
-<meta name="app-version" content="2026-12-26-2">
+<meta name="app-version" content="2026-12-26-3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonny">
@@ -612,7 +612,7 @@ async function deleteCaregiver(id){
 // Debe coincidir con supabase/functions/send-reminders/index.ts
 const PAUTA = {
   // 1er bolo por tramos: [glucemia máxima del tramo (incluida), UI]
-  tramosBolo1: [[40, 2], [54, 3], [69, 4], [84, 5.5], [249, 6], [275, 6.5], [300, 7], [350, 7.5], [400, 8], [450, 8.5]],
+  tramosBolo1: [[40, 2], [54, 3], [69, 4], [84, 5], [150, 5.5], [249, 6], [275, 6.5], [300, 7], [350, 7.5], [400, 8], [450, 8.5]],
   porEncimaDeTabla: [50, 0.5], // más de 450: +0,5 UI por cada 50 (o fracción)
   noPincharBajoDe: 25,
   comidaTrasGlucemia: 15, // minutos
@@ -623,8 +623,10 @@ const PAUTA = {
   // 50–99 → 15 después; 25–49 → 25 después
   momentoBolo1: [[200, -10], [99, 0], [49, 15], [-Infinity, 25]],
   bolo2TrasBolo1: 120,    // minutos
-  bolo2Comida: 8,
-  bolo2Cena: 4,
+  // 2º bolo según la glucemia de la toma: [hasta umbralBolo2 (incluido), por encima]
+  umbralBolo2: 150,
+  bolo2Comida: [7.5, 8],
+  bolo2Cena: [3.5, 4],
   lenta: 14
 };
 
@@ -634,6 +636,12 @@ function bolo1Dose(g){
   const [ultimoMax, ultimaUI] = PAUTA.tramosBolo1[PAUTA.tramosBolo1.length - 1];
   const [paso, extra] = PAUTA.porEncimaDeTabla;
   return ultimaUI + extra * Math.ceil((g - ultimoMax) / paso);
+}
+
+// Sin glucemia conocida (null) se propone la dosis menor
+function bolo2Dose(cena, g){
+  const [normal, alta] = cena ? PAUTA.bolo2Cena : PAUTA.bolo2Comida;
+  return g > PAUTA.umbralBolo2 ? alta : normal;
 }
 
 function ui(n){ return String(n).replace('.', ','); }
@@ -658,7 +666,7 @@ function mealPlan(g, measuredAt){
   return {
     g, dose, cuando, comida, insulinAt, cena,
     bolo2At: insulinAt ? new Date(insulinAt.getTime() + PAUTA.bolo2TrasBolo1*60000) : null,
-    bolo2Dose: cena ? PAUTA.bolo2Cena : PAUTA.bolo2Comida
+    bolo2Dose: bolo2Dose(cena, g)
   };
 }
 
@@ -687,7 +695,7 @@ function mealPlanHtml(p, done = {}){
       : `<div>💉 1er bolo: <strong>${ui(p.dose)} UI</strong> a las <strong>${hm(p.insulinAt)}</strong> <span class="muted">(${p.cuando})</span></div>`}
     ${done.bolo2
       ? `<div>✅ 2º bolo: <strong>${ui(done.bolo2.insulin_units ?? p.bolo2Dose)} UI</strong> puesto a las <strong>${hm(new Date(done.bolo2.given_at))}</strong></div>`
-      : `<div>💉 2º bolo: <strong>${p.bolo2Dose} UI</strong> a las <strong>${hm(done.bolo1 ? new Date(new Date(done.bolo1.given_at).getTime() + PAUTA.bolo2TrasBolo1*60000) : p.bolo2At)}</strong> <span class="muted">(2 h después del 1er bolo)</span></div>`}
+      : `<div>💉 2º bolo: <strong>${ui(p.bolo2Dose)} UI</strong> a las <strong>${hm(done.bolo1 ? new Date(new Date(done.bolo1.given_at).getTime() + PAUTA.bolo2TrasBolo1*60000) : p.bolo2At)}</strong> <span class="muted">(2 h después del 1er bolo)</span></div>`}
   </div>`;
 }
 
@@ -885,8 +893,8 @@ document.querySelectorAll('#insulinTypeSeg button').forEach(btn=>{
 });
 
 // Última glucemia de toma de las 3 últimas horas
-function latestMealGlucose(){
-  const limit = Date.now() - 3*3600*1000;
+function latestMealGlucose(hours = 3){
+  const limit = Date.now() - hours*3600*1000;
   return state.glucose.find(g=>g.is_meal && new Date(g.measured_at).getTime() >= limit) || null;
 }
 
@@ -898,9 +906,11 @@ function suggestInsulin(){
     unitsEl.value = PAUTA.lenta;
     hint.textContent = `Lenta: ${PAUTA.lenta} UI.`;
   } else if(insulinType === 'bolo2'){
-    const d = isCena(time) ? PAUTA.bolo2Cena : PAUTA.bolo2Comida;
+    const g = latestMealGlucose(6);
+    const cena = isCena(g ? new Date(g.measured_at) : time);
+    const d = bolo2Dose(cena, g ? Number(g.value_mgdl) : null);
     unitsEl.value = d;
-    hint.textContent = `2º bolo de la ${isCena(time) ? 'cena' : 'comida'}: ${d} UI.`;
+    hint.textContent = `2º bolo de la ${cena ? 'cena' : 'comida'}: ${ui(d)} UI ` + (g ? `(glucemia de la toma: ${g.value_mgdl}).` : `(sin glucemia de toma reciente; si fue mayor de ${PAUTA.umbralBolo2}, +0,5 UI).`);
   } else {
     const g = latestMealGlucose();
     if(!g){ unitsEl.value = ''; hint.textContent = 'No hay glucemia de toma reciente: mídela primero para calcular la dosis.'; return; }
